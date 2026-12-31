@@ -1,48 +1,80 @@
 const ENDPOINT = 'https://mcp.shamela.ws/'
 
 async function callShamelaTool(name, arguments_) {
-  const response = await fetch(ENDPOINT, {
-    method: 'POST',
-    headers: {
-      Accept: 'application/json, text/event-stream',
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      jsonrpc: '2.0',
-      id: Date.now(),
-      method: 'tools/call',
-      params: { name, arguments: arguments_ },
-    }),
-    signal: AbortSignal.timeout(30000),
+  const buildToolPayload = (id) => ({
+    jsonrpc: '2.0',
+    id,
+    method: 'tools/call',
+    params: { name, arguments: arguments_ },
   })
+  const baseHeaders = {
+    Accept: 'application/json, text/event-stream',
+    'Content-Type': 'application/json',
+  }
+
+  const post = async (payload, extraHeaders = {}) =>
+    fetch(ENDPOINT, {
+      method: 'POST',
+      headers: { ...baseHeaders, ...extraHeaders },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(30000),
+    })
+
+  let response
+  try {
+    response = await post(buildToolPayload(Date.now()))
+  } catch (error) {
+    if (error instanceof TypeError) {
+      throw new Error('Tidak dapat menghubungi Server Syamilah. Periksa koneksi jaringan atau pembatasan CORS.')
+    }
+    throw error
+  }
 
   if (!response.ok) {
     throw new Error(`Server Syamilah merespons HTTP ${response.status}.`)
   }
 
-  const body = await response.text()
-  const payloads = body
-    .split(/\r?\n/)
-    .filter((line) => line.startsWith('data:'))
-    .map((line) => line.slice(5).trim())
-    .filter((line) => line && line !== '[DONE]')
-  let rpc
+  let body = await response.text()
+  let rpc = parseRpcBody(body)
 
-  if (payloads.length) {
-    for (const payload of payloads.reverse()) {
-      try {
-        rpc = JSON.parse(payload)
-        break
-      } catch {
-        // Stream may contain non-JSON keepalive events; try the next payload.
-      }
+  if (rpc?.error) {
+    const initializePayload = {
+      jsonrpc: '2.0',
+      id: Date.now() + 1,
+      method: 'initialize',
+      params: {
+        protocolVersion: '2025-06-18',
+        capabilities: {},
+        clientInfo: { name: 'maktabah-app', version: '1.0.0' },
+      },
     }
-  } else {
+    const initializeResponse = await post(initializePayload)
+    if (!initializeResponse.ok) {
+      throw new Error(`Inisialisasi Syamilah gagal (HTTP ${initializeResponse.status}).`)
+    }
+    body = await initializeResponse.text()
+    rpc = parseRpcBody(body)
+    if (rpc?.error) {
+      throw new Error(rpc.error.message || 'Inisialisasi Syamilah ditolak.')
+    }
+
+    const sessionHeaders = {}
+    const sessionId = initializeResponse.headers.get('mcp-session-id')
+    if (sessionId) sessionHeaders['MCP-Session-Id'] = sessionId
+    sessionHeaders['MCP-Protocol-Version'] = '2025-06-18'
     try {
-      rpc = JSON.parse(body)
-    } catch {
-      throw new Error('Respons Syamilah bukan JSON yang valid.')
+      response = await post(buildToolPayload(Date.now() + 2), sessionHeaders)
+    } catch (error) {
+      if (error instanceof TypeError) {
+        throw new Error('Sesi Syamilah terputus. Periksa koneksi jaringan.')
+      }
+      throw error
     }
+    if (!response.ok) {
+      throw new Error(`Permintaan Syamilah gagal (HTTP ${response.status}).`)
+    }
+    body = await response.text()
+    rpc = parseRpcBody(body)
   }
 
   if (rpc?.error) {
@@ -67,6 +99,33 @@ async function callShamelaTool(name, arguments_) {
   } catch {
     return { text }
   }
+}
+
+function parseRpcBody(body) {
+  const payloads = body
+    .split(/\r?\n/)
+    .filter((line) => line.startsWith('data:'))
+    .map((line) => line.slice(5).trim())
+    .filter((line) => line && line !== '[DONE]')
+  let rpc
+
+  if (payloads.length) {
+    for (const payload of payloads.reverse()) {
+      try {
+        rpc = JSON.parse(payload)
+        break
+      } catch {
+        // Stream may contain non-JSON keepalive events; try the next payload.
+      }
+    }
+  } else {
+    try {
+      rpc = JSON.parse(body)
+    } catch {
+      throw new Error('Respons Syamilah bukan JSON yang valid.')
+    }
+  }
+  return rpc
 }
 
 export async function searchShamela(query) {
