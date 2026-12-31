@@ -1,4 +1,4 @@
-const ENDPOINT = 'https://mcp.shamela.ws/'
+const ENDPOINT = import.meta.env.VITE_SHAMELA_PROXY_URL || 'https://mcp.shamela.ws/'
 const RETRY_DELAYS = [500, 1200]
 
 function delay(milliseconds) {

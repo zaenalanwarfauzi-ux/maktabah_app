@@ -35,6 +35,7 @@ jobs:
         run: npm run build
         env:
           GITHUB_ACTIONS: true
+          VITE_SHAMELA_PROXY_URL: ${{ vars.VITE_SHAMELA_PROXY_URL }}
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
