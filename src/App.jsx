@@ -271,7 +271,7 @@ function App() {
             )}
           </label>
           <button className="shamela-submit" type="submit" disabled={!shamelaQuery.trim() || shamelaState === 'loading'}>
-            {shamelaState === 'loading' ? 'Mencari…' : 'Cari Syamilah'}
+            {shamelaState === 'loading' ? 'Mencari…' : shamelaState === 'error' ? 'Coba lagi' : 'Cari Syamilah'}
           </button>
         </form>
 

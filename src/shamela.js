@@ -1,4 +1,9 @@
 const ENDPOINT = 'https://mcp.shamela.ws/'
+const RETRY_DELAYS = [500, 1200]
+
+function delay(milliseconds) {
+  return new Promise((resolve) => window.setTimeout(resolve, milliseconds))
+}
 
 async function callShamelaTool(name, arguments_) {
   const buildToolPayload = (id) => ({
@@ -12,23 +17,43 @@ async function callShamelaTool(name, arguments_) {
     'Content-Type': 'application/json',
   }
 
-  const post = async (payload, extraHeaders = {}) =>
-    fetch(ENDPOINT, {
-      method: 'POST',
-      headers: { ...baseHeaders, ...extraHeaders },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(30000),
-    })
+  const post = async (payload, extraHeaders = {}) => {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const response = await fetch(ENDPOINT, {
+          method: 'POST',
+          headers: { ...baseHeaders, ...extraHeaders },
+          body: JSON.stringify(payload),
+          signal: AbortSignal.timeout(20000),
+        })
+        if ((response.status === 429 || response.status >= 500) && attempt < RETRY_DELAYS.length) {
+          const retryAfter = Number(response.headers.get('retry-after'))
+          const wait = Number.isFinite(retryAfter) && retryAfter > 0
+            ? Math.min(retryAfter * 1000, 5000)
+            : RETRY_DELAYS[attempt]
+          await delay(wait)
+          continue
+        }
+        return response
+      } catch (error) {
+        if (error?.name === 'TimeoutError' || error?.name === 'AbortError') {
+          throw new Error('Koneksi ke Syamilah timeout. Coba lagi saat jaringan lebih stabil.')
+        }
+        if (!(error instanceof TypeError)) throw error
+        if (attempt >= RETRY_DELAYS.length) {
+          throw new Error(
+            navigator.onLine
+              ? 'Tidak dapat menghubungi MCP Syamilah. Periksa DNS; jika situs lain berfungsi, koneksi browser langsung mungkin dibatasi CORS oleh server Syamilah.'
+              : 'Perangkat sedang offline. Sambungkan ke internet lalu coba lagi.',
+          )
+        }
+        await delay(RETRY_DELAYS[attempt])
+      }
+    }
+  }
 
   let response
-  try {
-    response = await post(buildToolPayload(Date.now()))
-  } catch (error) {
-    if (error instanceof TypeError) {
-      throw new Error('Tidak dapat menghubungi Server Syamilah. Periksa koneksi jaringan atau pembatasan CORS.')
-    }
-    throw error
-  }
+  response = await post(buildToolPayload(Date.now()))
 
   if (!response.ok) {
     throw new Error(`Server Syamilah merespons HTTP ${response.status}.`)
@@ -62,14 +87,7 @@ async function callShamelaTool(name, arguments_) {
     const sessionId = initializeResponse.headers.get('mcp-session-id')
     if (sessionId) sessionHeaders['MCP-Session-Id'] = sessionId
     sessionHeaders['MCP-Protocol-Version'] = '2025-06-18'
-    try {
-      response = await post(buildToolPayload(Date.now() + 2), sessionHeaders)
-    } catch (error) {
-      if (error instanceof TypeError) {
-        throw new Error('Sesi Syamilah terputus. Periksa koneksi jaringan.')
-      }
-      throw error
-    }
+    response = await post(buildToolPayload(Date.now() + 2), sessionHeaders)
     if (!response.ok) {
       throw new Error(`Permintaan Syamilah gagal (HTTP ${response.status}).`)
     }
