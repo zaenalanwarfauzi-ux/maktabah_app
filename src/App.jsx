@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   Bookmark,
   Search,
@@ -12,8 +12,11 @@ import {
   Star,
   ArrowLeft,
   X,
+  FileDown,
+  Trash2,
 } from 'lucide-react'
 import { openShamelaPage, searchShamela } from './shamela'
+import { listOfflinePages, removeOfflinePage, saveOfflinePage } from './offlineStorage'
 import './App.css'
 
 const categories = ['Semua', 'Tahsin', 'Fiqih', 'Hadits', 'Sirah', 'Akhlak']
@@ -61,6 +64,28 @@ const books = [
   },
 ]
 
+function extractPageText(page) {
+  const candidates = [
+    page?.text,
+    page?.body,
+    page?.content,
+    page?.page?.text,
+    page?.page?.body,
+    page?.page?.content,
+  ]
+  for (const candidate of candidates) {
+    if (typeof candidate === 'string' && candidate.trim()) return candidate.trim()
+    if (Array.isArray(candidate)) {
+      const text = candidate
+        .map((item) => (typeof item === 'string' ? item : item?.text || ''))
+        .filter(Boolean)
+        .join('\n')
+      if (text) return text
+    }
+  }
+  return ''
+}
+
 function App() {
   const [category, setCategory] = useState('Semua')
   const [query, setQuery] = useState('')
@@ -72,7 +97,22 @@ function App() {
   const [shamelaState, setShamelaState] = useState('idle')
   const [shamelaError, setShamelaError] = useState('')
   const [openingPage, setOpeningPage] = useState(false)
+  const [offlinePages, setOfflinePages] = useState([])
+  const [offlineError, setOfflineError] = useState('')
+  const [offlineReady, setOfflineReady] = useState(false)
 
+  useEffect(() => {
+    listOfflinePages()
+      .then(setOfflinePages)
+      .catch((error) => setOfflineError(error.message))
+      .finally(() => setOfflineReady(true))
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker
+        .register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL })
+        .catch(() => setOfflineError('Aplikasi offline tidak dapat disiapkan di browser ini.'))
+    }
+  }, [])
   const filteredBooks = useMemo(() => {
     return books.filter((book) => {
       const matchesCategory = category === 'Semua' || book.category === category
@@ -112,19 +152,86 @@ function App() {
     setShamelaError('')
     try {
       const page = await openShamelaPage(result.bookId, result.pageId)
+      const pageText = extractPageText(page)
+      if (!pageText) {
+        throw new Error('Syamilah tidak mengembalikan teks halaman yang dapat disimpan.')
+      }
+      const offlinePage = {
+        key: `${result.bookId}:${result.pageId}`,
+        bookId: result.bookId,
+        pageId: result.pageId,
+        title: result.title,
+        author: result.author,
+        text: pageText,
+        url: result.url,
+        savedAt: Date.now(),
+      }
+      try {
+        await saveOfflinePage(offlinePage)
+        setOfflinePages((current) => [
+          offlinePage,
+          ...current.filter((item) => item.key !== offlinePage.key),
+        ])
+        setOfflineError('')
+      } catch (error) {
+        setOfflineError(error.message)
+      }
       setSelectedBook({
         title: result.title,
         author: result.author,
         arabic: 'الشاملة',
         cover: 'green',
         shamelaUrl: result.url,
-        pageText: page?.text || page?.body || page?.content || '',
+        bookId: result.bookId,
+        pageId: result.pageId,
+        pageText,
+        offlineKey: offlinePage.key,
       })
     } catch (error) {
       setShamelaError(error instanceof Error ? error.message : 'Halaman Syamilah gagal dibuka.')
     } finally {
       setOpeningPage(false)
     }
+  }
+
+  const handleOpenOfflinePage = (page) => {
+    setSelectedBook({
+      title: page.title,
+      author: page.author,
+      arabic: 'الشاملة',
+      cover: 'green',
+      shamelaUrl: page.url,
+      bookId: page.bookId,
+      pageId: page.pageId,
+      pageText: page.text,
+      offlineKey: page.key,
+    })
+  }
+
+  const handleRemoveOfflinePage = async (key) => {
+    setOfflineError('')
+    try {
+      await removeOfflinePage(key)
+      setOfflinePages((current) => current.filter((page) => page.key !== key))
+    } catch (error) {
+      setOfflineError(error.message)
+    }
+  }
+
+  const handleDownloadPage = (page) => {
+    if (!page?.text) return
+    const file = new Blob([page.text], { type: 'text/plain;charset=utf-8' })
+    const url = URL.createObjectURL(file)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `syamilah-${page.bookId}-${page.pageId}.txt`
+    link.click()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+
+  const handlePustaka = () => {
+    setActiveNav('Pustaka')
+    document.getElementById('pustaka-offline')?.scrollIntoView({ behavior: 'smooth' })
   }
 
   return (
@@ -189,6 +296,9 @@ function App() {
                       {result.excerpt && <p className="shamela-excerpt">{result.excerpt}</p>}
                       {result.citation && <p className="shamela-citation">{result.citation}</p>}
                       <a href={result.url} target="_blank" rel="noreferrer">Buka sumber di shamela.ws</a>
+                      {offlinePages.some((page) => page.key === `${result.bookId}:${result.pageId}`) && (
+                        <span className="offline-badge">Tersimpan offline</span>
+                      )}
                     </div>
                     <button
                       type="button"
@@ -204,6 +314,52 @@ function App() {
             )}
           </section>
         )}
+
+        <section className="offline-library" id="pustaka-offline">
+          <div className="section-heading">
+            <h1>Halaman Offline</h1>
+            <span>{offlinePages.length} halaman tersimpan</span>
+          </div>
+          <p className="offline-description">
+            Halaman yang sudah dibuka disimpan di perangkat ini. File kitab lengkap tidak disediakan oleh API Syamilah.
+          </p>
+          {offlineError && <p className="shamela-message error">{offlineError}</p>}
+          {!offlineReady && <p className="shamela-message">Memeriksa halaman tersimpan…</p>}
+          {offlineReady && offlinePages.length === 0 && (
+            <p className="shamela-message">Belum ada halaman tersimpan. Buka hasil pencarian Syamilah saat online untuk menyimpannya.</p>
+          )}
+          {offlinePages.length > 0 && (
+            <div className="offline-list">
+              {offlinePages.map((page) => (
+                <article className="offline-item" key={page.key}>
+                  <button type="button" className="offline-open" onClick={() => handleOpenOfflinePage(page)}>
+                    <BookOpen size={18} />
+                    <span>
+                      <strong>{page.title}</strong>
+                      <small>Halaman {page.pageId}{page.author ? ` · ${page.author}` : ''}</small>
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    className="offline-action"
+                    aria-label={`Unduh halaman ${page.pageId} sebagai teks`}
+                    onClick={() => handleDownloadPage(page)}
+                  >
+                    <FileDown size={17} />
+                  </button>
+                  <button
+                    type="button"
+                    className="offline-action remove"
+                    aria-label={`Hapus halaman ${page.pageId} dari offline`}
+                    onClick={() => handleRemoveOfflinePage(page.key)}
+                  >
+                    <Trash2 size={17} />
+                  </button>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
 
         <div className="search-row">
           <label className="search-box">
@@ -319,13 +475,13 @@ function App() {
         {[
           { label: 'Beranda', icon: Home },
           { label: 'Kategori', icon: Library },
-          { label: 'Pustaka', icon: BookOpen },
+          { label: 'Pustaka', icon: BookOpen, action: handlePustaka },
           { label: 'Profil', icon: UserRound },
-        ].map(({ label, icon: Icon }) => (
+        ].map(({ label, icon: Icon, action }) => (
           <button
             type="button"
             className={activeNav === label ? 'nav-item active' : 'nav-item'}
-            onClick={() => setActiveNav(label)}
+            onClick={action || (() => setActiveNav(label))}
             key={label}
           >
             <Icon size={21} strokeWidth={1.8} />
@@ -351,9 +507,20 @@ function App() {
               <p className="reader-empty">Halaman ini tidak mengembalikan teks untuk ditampilkan.</p>
             ) : null}
             {selectedBook.shamelaUrl ? (
-              <a className="read-button" href={selectedBook.shamelaUrl} target="_blank" rel="noreferrer">
-                Buka teks asli di Syamilah
-              </a>
+              <>
+                {selectedBook.offlineKey && (
+                  <button type="button" className="read-button secondary" onClick={() => handleDownloadPage({
+                    text: selectedBook.pageText,
+                    bookId: selectedBook.bookId,
+                    pageId: selectedBook.pageId,
+                  })}>
+                    <FileDown size={17} /> Unduh halaman .txt
+                  </button>
+                )}
+                <a className="read-button" href={selectedBook.shamelaUrl} target="_blank" rel="noreferrer">
+                  Buka teks asli di Syamilah
+                </a>
+              </>
             ) : (
               <button type="button" className="read-button">Mulai Membaca</button>
             )}

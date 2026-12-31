@@ -221,6 +221,98 @@
   padding: 0 15px;
 }
 
+.offline-library {
+  margin: 32px 0;
+  scroll-margin-top: 20px;
+}
+
+.offline-description {
+  margin: -5px 0 13px;
+  color: #86928b;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.offline-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.offline-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid #e9e6db;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.offline-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 6px;
+  border: 0;
+  background: transparent;
+  color: #315d4b;
+  text-align: left;
+}
+
+.offline-open span {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.offline-open strong,
+.offline-open small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.offline-open strong {
+  color: #293d33;
+  font-size: 13px;
+}
+
+.offline-open small {
+  color: #929b96;
+  font-size: 11px;
+}
+
+.offline-action {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #e8e6dc;
+  border-radius: 9px;
+  background: #fbfaf5;
+  color: #52705f;
+}
+
+.offline-action.remove {
+  color: #9c625a;
+}
+
+.offline-badge {
+  display: inline-flex;
+  margin-top: 6px;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: #edf2ee;
+  color: #38664f;
+  font-size: 10px;
+  font-weight: 700;
+}
+
 .search-box {
   height: 54px;
   display: flex;
@@ -712,6 +804,8 @@
   height: 46px;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  gap: 7px;
   padding: 0 24px;
   border: 0;
   border-radius: 12px;
@@ -719,6 +813,13 @@
   color: white;
   font-weight: 700;
   text-decoration: none;
+}
+
+.read-button.secondary {
+  margin-bottom: 9px;
+  border: 1px solid #dfe6e0;
+  background: #edf2ee;
+  color: #315d4b;
 }
 
 @media (max-width: 700px) {

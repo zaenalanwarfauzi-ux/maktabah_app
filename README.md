@@ -4,6 +4,8 @@ Aplikasi perpustakaan digital responsif untuk menjelajahi, mencari, dan menyimpa
 
 Pencarian Syamilah menggunakan endpoint resmi read-only MCP `https://mcp.shamela.ws/` dan tidak membutuhkan API key. Browser pengguna perlu dapat mengakses endpoint tersebut.
 
+Halaman yang dibuka dari Syamilah disimpan lokal di browser (IndexedDB) dan bisa dibaca atau diekspor sebagai file `.txt` per halaman saat offline. API MCP yang tersedia tidak menyediakan file kitab lengkap, jadi aplikasi tidak mengunduh atau mengklaim menyimpan kitab utuh. Service worker menyimpan shell aplikasi agar Pustaka offline tetap bisa dibuka setelah situs pernah dimuat.
+
 ## Menjalankan secara lokal
 
 ```bash
