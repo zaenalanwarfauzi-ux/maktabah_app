@@ -13,6 +13,7 @@ import {
   ArrowLeft,
   X,
 } from 'lucide-react'
+import { openShamelaPage, searchShamela } from './shamela'
 import './App.css'
 
 const categories = ['Semua', 'Tahsin', 'Fiqih', 'Hadits', 'Sirah', 'Akhlak']
@@ -66,6 +67,11 @@ function App() {
   const [saved, setSaved] = useState([2])
   const [activeNav, setActiveNav] = useState('Beranda')
   const [selectedBook, setSelectedBook] = useState(null)
+  const [shamelaQuery, setShamelaQuery] = useState('')
+  const [shamelaResults, setShamelaResults] = useState([])
+  const [shamelaState, setShamelaState] = useState('idle')
+  const [shamelaError, setShamelaError] = useState('')
+  const [openingPage, setOpeningPage] = useState(false)
 
   const filteredBooks = useMemo(() => {
     return books.filter((book) => {
@@ -82,6 +88,43 @@ function App() {
     setSaved((items) =>
       items.includes(id) ? items.filter((item) => item !== id) : [...items, id],
     )
+  }
+
+  const handleShamelaSearch = async (event) => {
+    event.preventDefault()
+    if (!shamelaQuery.trim() || shamelaState === 'loading') return
+
+    setShamelaState('loading')
+    setShamelaError('')
+    setShamelaResults([])
+    try {
+      const results = await searchShamela(shamelaQuery)
+      setShamelaResults(results)
+      setShamelaState('success')
+    } catch (error) {
+      setShamelaError(error instanceof Error ? error.message : 'Pencarian Syamilah gagal.')
+      setShamelaState('error')
+    }
+  }
+
+  const handleOpenShamela = async (result) => {
+    setOpeningPage(true)
+    setShamelaError('')
+    try {
+      const page = await openShamelaPage(result.bookId, result.pageId)
+      setSelectedBook({
+        title: result.title,
+        author: result.author,
+        arabic: 'الشاملة',
+        cover: 'green',
+        shamelaUrl: result.url,
+        pageText: page?.text || page?.body || page?.content || '',
+      })
+    } catch (error) {
+      setShamelaError(error instanceof Error ? error.message : 'Halaman Syamilah gagal dibuka.')
+    } finally {
+      setOpeningPage(false)
+    }
   }
 
   return (
@@ -105,6 +148,63 @@ function App() {
       </header>
 
       <section className="content">
+        <form className="shamela-search" onSubmit={handleShamelaSearch}>
+          <label className="search-box">
+            <Search size={20} strokeWidth={1.8} />
+            <input
+              value={shamelaQuery}
+              onChange={(event) => setShamelaQuery(event.target.value)}
+              placeholder="Cari teks dalam Maktabah Syamilah"
+              aria-label="Cari teks dalam Maktabah Syamilah"
+            />
+            {shamelaQuery && (
+              <button type="button" aria-label="Hapus pencarian Syamilah" onClick={() => setShamelaQuery('')}>
+                <X size={16} />
+              </button>
+            )}
+          </label>
+          <button className="shamela-submit" type="submit" disabled={!shamelaQuery.trim() || shamelaState === 'loading'}>
+            {shamelaState === 'loading' ? 'Mencari…' : 'Cari Syamilah'}
+          </button>
+        </form>
+
+        {(shamelaState !== 'idle' || shamelaError) && (
+          <section className="shamela-results" aria-live="polite">
+            <div className="section-heading">
+              <h1>Hasil Maktabah Syamilah</h1>
+              {shamelaState === 'success' && <span>{shamelaResults.length} sumber</span>}
+            </div>
+            {shamelaState === 'loading' && <p className="shamela-message">Menghubungkan ke sumber Syamilah…</p>}
+            {shamelaError && <p className="shamela-message error">{shamelaError}</p>}
+            {shamelaState === 'success' && shamelaResults.length === 0 && (
+              <p className="shamela-message">Tidak ditemukan hasil untuk pencarian ini.</p>
+            )}
+            {shamelaState === 'success' && shamelaResults.length > 0 && (
+              <div className="shamela-list">
+                {shamelaResults.map((result) => (
+                  <article className="shamela-result" key={`${result.bookId}:${result.pageId}`}>
+                    <div className="shamela-result-copy">
+                      <h2>{result.title}</h2>
+                      {result.author && <p className="shamela-author">{result.author}</p>}
+                      {result.excerpt && <p className="shamela-excerpt">{result.excerpt}</p>}
+                      {result.citation && <p className="shamela-citation">{result.citation}</p>}
+                      <a href={result.url} target="_blank" rel="noreferrer">Buka sumber di shamela.ws</a>
+                    </div>
+                    <button
+                      type="button"
+                      className="shamela-open"
+                      onClick={() => handleOpenShamela(result)}
+                      disabled={openingPage}
+                    >
+                      {openingPage ? 'Memuat…' : 'Baca'}
+                    </button>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
         <div className="search-row">
           <label className="search-box">
             <Search size={20} strokeWidth={1.8} />
@@ -245,9 +345,18 @@ function App() {
             </div>
             <h2>{selectedBook.title}</h2>
             <p>{selectedBook.author}</p>
-            <button type="button" className="read-button">
-              Mulai Membaca
-            </button>
+            {selectedBook.pageText ? (
+              <div className="reader-text" dir="auto">{selectedBook.pageText}</div>
+            ) : selectedBook.shamelaUrl ? (
+              <p className="reader-empty">Halaman ini tidak mengembalikan teks untuk ditampilkan.</p>
+            ) : null}
+            {selectedBook.shamelaUrl ? (
+              <a className="read-button" href={selectedBook.shamelaUrl} target="_blank" rel="noreferrer">
+                Buka teks asli di Syamilah
+              </a>
+            ) : (
+              <button type="button" className="read-button">Mulai Membaca</button>
+            )}
           </div>
         </div>
       )}

@@ -107,6 +107,120 @@
   margin-bottom: 27px;
 }
 
+.shamela-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  margin-bottom: 24px;
+}
+
+.shamela-submit,
+.shamela-open {
+  border: 0;
+  border-radius: 13px;
+  background: #244c3b;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.shamela-submit {
+  min-width: 130px;
+  padding: 0 17px;
+}
+
+.shamela-submit:disabled,
+.shamela-open:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.shamela-results {
+  margin: 0 0 30px;
+}
+
+.shamela-results .section-heading > span {
+  color: #8d9992;
+  font-size: 12px;
+}
+
+.shamela-message {
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid #e8e6dc;
+  border-radius: 12px;
+  background: #f5f4ed;
+  color: #6d7d75;
+  font-size: 13px;
+}
+
+.shamela-message.error {
+  border-color: #e7c9c4;
+  background: #fbf0ee;
+  color: #8e3f36;
+}
+
+.shamela-list {
+  display: grid;
+  gap: 10px;
+}
+
+.shamela-result {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 16px;
+  border: 1px solid #e9e6db;
+  border-radius: 13px;
+  background: #fff;
+}
+
+.shamela-result-copy {
+  min-width: 0;
+}
+
+.shamela-result h2 {
+  margin: 0;
+  color: #24352e;
+  font-family: 'Manrope', sans-serif;
+  font-size: 15px;
+}
+
+.shamela-author,
+.shamela-excerpt,
+.shamela-citation {
+  margin: 5px 0 0;
+  color: #7e8b84;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.shamela-excerpt {
+  color: #45554d;
+  font-size: 14px;
+  white-space: pre-wrap;
+}
+
+.shamela-citation {
+  color: #9aa39e;
+  font-size: 11px;
+}
+
+.shamela-result a {
+  display: inline-block;
+  margin-top: 8px;
+  color: #38664f;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.shamela-open {
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding: 0 15px;
+}
+
 .search-box {
   height: 54px;
   display: flex;
@@ -573,14 +687,38 @@
   font-size: 13px;
 }
 
+.reader-text {
+  width: 100%;
+  max-height: 45vh;
+  overflow: auto;
+  margin: 0 0 20px;
+  padding: 16px;
+  border: 1px solid #ebe8dc;
+  border-radius: 12px;
+  background: #fff;
+  color: #293d33;
+  font-family: serif;
+  font-size: 18px;
+  line-height: 2;
+  text-align: start;
+  white-space: pre-wrap;
+}
+
+.reader-empty {
+  margin: 0 0 18px !important;
+}
+
 .read-button {
   height: 46px;
+  display: inline-flex;
+  align-items: center;
   padding: 0 24px;
   border: 0;
   border-radius: 12px;
   background: #244c3b;
   color: white;
   font-weight: 700;
+  text-decoration: none;
 }
 
 @media (max-width: 700px) {
@@ -609,6 +747,25 @@
 
   .search-row {
     margin-bottom: 24px;
+  }
+
+  .shamela-search {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 7px;
+  }
+
+  .shamela-submit {
+    min-width: 105px;
+    padding: 0 11px;
+    font-size: 11px;
+  }
+
+  .shamela-result {
+    padding: 13px;
+  }
+
+  .shamela-open {
+    padding: 0 11px;
   }
 
   .search-box {
